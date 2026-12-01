@@ -13,8 +13,8 @@ abre com um cabeçalho **o que testa / como rodar / por que existe**, e cada tes
 
 | | |
 |---|---|
-| Classes de teste | 57 (mais 2 classes base, sem teste próprio) |
-| Métodos de teste | 697 |
+| Classes de teste | 57 (mais 4 classes base, sem teste próprio) |
+| Métodos de teste | 700 |
 | Execuções (com os casos dos testes parametrizados) | 965 |
 | Cobertura (JaCoCo) | **100%** de linhas, branches, instruções e métodos |
 | SonarQube | 0 bugs, 0 vulnerabilidades, 0 code smells, 0% de duplicação, nota A em tudo |
@@ -56,7 +56,7 @@ Detalhes e justificativas: [ADR-0014](adr/0014-estrategia-de-testes-e-demonstrac
 | **HU04** Agendar transfer (origem, destino, data/hora, valor, passageiros) | `TransferServiceTest`, `TransferServiceRegrasTest`, `TransferErrosWebTest`, `ValidacaoWebTest`, `RelacionamentosIntegrationTest` |
 | **HU05** Pontos de coleta com ordem de parada | `PontoColetaServiceTest`, `PontoColetaErrosWebTest`, `PontoColetaRepositoryTest`, `ParadaOsServiceTest`, `ParadaOsServiceCrudTest`, `ParadaOsErrosWebTest` |
 | **HU06** Ordem de serviço agrupando transfers do dia | `OrdemServicoServiceTest`, `OrdemServicoErrosWebTest`, `TransferServiceTest` (vínculo com a OS), `RelacionamentosIntegrationTest` |
-| **HU07** Motorista vê só as próprias OS do dia, com as paradas | `AcessoMotoristaTest`, `TransferServiceAcessoEValorTest`, `FiltrosEMinhasOsIntegrationTest`, `OrdemServicoServiceTest`, `ParadaOsServiceTest`, `ParadaOsRepositoryTest`, `UsuarioServiceTest`, `UsuarioRepositoryTest` |
+| **HU07** Motorista vê só as próprias OS do dia, com as paradas | `AcessoMotoristaTest`, `TransferServiceAcessoEValorTest`, `FiltrosEMinhasOsIntegrationTest`, `OrdemServicoServiceTest`, `ParadaOsServiceTest`, `ParadaOsRepositoryTest`, `UsuarioServiceTest`, `UsuarioRepositoryTest`, `MotoristaServiceTest` (só o próprio cadastro) |
 | **HU08** Painel com indicadores do dia | `PainelServiceTest`, `ConsultasDoPainelRepositoryTest`, `RelacionamentosIntegrationTest` (painel com e sem faturamento) |
 | **HU09** Gerenciar usuários e perfis (inclui o cadastro público com liberação pelo admin) | `UsuarioServiceTest`, `UsuarioServiceCrudTest`, `UsuarioErrosWebTest`, `UsuarioRepositoryTest`, `AutorizacaoWebTest`, `UsuarioLogadoTest`, `AutenticacaoIntegrationTest` (cadastro público ponta a ponta) |
 | **HU10** Relatório PDF da OS | `RelatorioOrdemServicoServiceTest`, `RelacionamentosIntegrationTest` (PDF real), `OrdemServicoErrosWebTest` (PDF de OS inexistente), `FiltrosEMinhasOsIntegrationTest` (PDF da OS de outro motorista) |
@@ -105,9 +105,9 @@ Todas as respostas de erro saem no mesmo formato (`timestamp`, `status`, `erro`,
 
 | Status | `erro` | Quando a API devolve | Onde está testado |
 |---|---|---|---|
-| **200 / 201 / 204** | — | leitura e edição / criação / exclusão com entrada válida | `ContratoSucessoWebTest` (63 endpoints, um caso por verbo e rota) |
+| **200 / 201 / 204** | — | leitura e edição / criação / exclusão com entrada válida | `ContratoSucessoWebTest` (63 dos 66 endpoints); login e cadastro público em `AutorizacaoWebTest` e `AutenticacaoIntegrationTest`; "minhas OS" em `FiltrosEMinhasOsIntegrationTest` |
 | **400** | Erro de validação | campo obrigatório ausente, texto vazio, tamanho, formato (placa, moeda ISO, username), faixa (latitude, capacidade), enum inválido (lista os aceitos) e registro duplicado (CNH, placa, username, documento) | cada `*ErrosWebTest` (um caso por regra do DTO, no POST e no PUT), `ValidacaoWebTest` |
-| **400** | Regra de negócio | CPF com dígito errado, período invertido no filtro, transfer em OS de outro dia ou cancelada, mudar a data de OS que tem transfers, se excluir ou rebaixar o próprio perfil, ligar a motorista um usuário que não é motorista | `*ErrosWebTest` e os `*ServiceTest` correspondentes |
+| **400** | Regra de negócio | CPF com dígito errado, período invertido no filtro, transfer em OS de outro dia ou cancelada, mudar a data de OS que tem transfers, se excluir ou rebaixar o próprio perfil, ligar a motorista um usuário que não é motorista, parada com transfer de outra OS ou sem OS, motorista mudando parada de OS finalizada | `*ErrosWebTest` e os `*ServiceTest` correspondentes |
 | **400** | Parâmetro inválido | id com texto na URL, parâmetro obrigatório ausente, data em formato errado | `*ErrosWebTest`, `TratamentoGlobalErrosWebTest` |
 | **400** | Requisição inválida | corpo ausente ou JSON malformado | `PassageiroErrosWebTest`, `ValidacaoWebTest`, `GlobalExceptionHandlerTest` |
 | **401** | Falha na autenticação | sem token, token inválido ou expirado, senha errada | `AutorizacaoWebTest`, `AutenticacaoIntegrationTest`, `TratamentoGlobalErrosWebTest` |
@@ -134,20 +134,20 @@ Formato de cada entrada: **o que cobre**, **requisitos**, **caminhos tristes** e
 - Requisitos: HU02, RF002, RNF007.
 - Caminhos tristes: CPF inválido, nulo ou com todos os dígitos iguais; documento duplicado no cadastro, no PUT e no PATCH (mesmo com outra pontuação); id inexistente; versão velha. Em cada um, o teste também confere que nada foi gravado.
 
-**MotoristaServiceTest** — 20 métodos / 20 execuções
-- Cobre: CNH única no cadastro e na edição (PUT e PATCH, inclusive mantendo a mesma CNH) e o PATCH que só muda o que veio.
-- Requisitos: HU03, RF003.
-- Caminhos tristes: CNH já cadastrada, id ou CNH inexistentes, versão velha, exclusão de quem não existe.
+**MotoristaServiceTest** — 24 métodos / 24 execuções
+- Cobre: CNH única no cadastro e na edição (PUT e PATCH, inclusive mantendo a mesma CNH), gravada sem espaços nas pontas, o PATCH que só muda o que veio e o MOTORISTA enxergando só o próprio cadastro.
+- Requisitos: HU03, HU07, RF003, RF011.
+- Caminhos tristes: CNH já cadastrada, id ou CNH inexistentes, motorista buscando o cadastro de outro por id ou CNH (404), versão velha, exclusão de quem não existe.
 
-**VeiculoServiceTest** — 19 métodos / 19 execuções
-- Cobre: placa única no cadastro e na edição e o PATCH parcial.
+**VeiculoServiceTest** — 22 métodos / 22 execuções
+- Cobre: placa única no cadastro e na edição, gravada em maiúsculas e sem hífen (a busca aceita minúsculas e hífen), e o PATCH parcial.
 - Requisitos: HU03, RF004.
-- Caminhos tristes: placa já cadastrada, id ou placa inexistentes, versão velha, exclusão de quem não existe.
+- Caminhos tristes: placa já cadastrada (mesmo escrita em outro formato), id ou placa inexistentes, versão velha, exclusão de quem não existe.
 
-**PontoColetaServiceTest** — 17 métodos / 17 execuções
+**PontoColetaServiceTest** — 18 métodos / 18 execuções
 - Cobre: listagens, cadastro ligado ao transfer e PATCH campo a campo (inclusive trocando o transfer).
 - Requisitos: HU05, RF005, RF008.
-- Caminhos tristes: ponto ou transfer inexistentes (sem alterar o ponto), versão velha.
+- Caminhos tristes: ponto ou transfer inexistentes (sem alterar o ponto), listagem por transfer inexistente (404, sem consultar os pontos), versão velha.
 
 **TransferServiceTest** — 16 métodos / 16 execuções
 - Cobre: a orquestração do transfer: OS referenciada, recálculo do valor em reais no PATCH, passageiros vinculados numa consulta só e a auditoria de cada escrita.
@@ -174,15 +174,15 @@ Formato de cada entrada: **o que cobre**, **requisitos**, **caminhos tristes** e
 - Requisitos: RF016.
 - Caminhos tristes: moeda que não vem na resposta, resposta sem a tabela de taxas e erro do client. Todos viram `CotacaoIndisponivelException` (502).
 
-**OrdemServicoServiceTest** — 26 métodos / 26 execuções
-- Cobre: filtros, "minhas OS do dia", status padrão ABERTA, PATCH parcial e a auditoria de cada escrita.
+**OrdemServicoServiceTest** — 29 métodos / 29 execuções
+- Cobre: filtros, "minhas OS do dia", status padrão ABERTA, PATCH parcial, a auditoria de cada escrita e o cancelamento (PUT ou PATCH), que devolve os transfers não concluídos para AGUARDANDO_OS.
 - Requisitos: HU06, HU07, RF009, RF010, RF015.
-- Caminhos tristes: período invertido, motorista vendo OS de outro (404), motorista sem vínculo (lista vazia), motorista ou veículo inexistentes, versão velha, mudar o dia de OS que tem transfers.
+- Caminhos tristes: período invertido, motorista vendo OS de outro (404), motorista sem vínculo (lista vazia), motorista ou veículo inexistentes, versão velha, mudar o dia de OS que tem transfers; OS que já estava cancelada ou não foi cancelada não mexe nos transfers.
 
-**ParadaOsServiceTest** — 22 métodos / 25 execuções
+**ParadaOsServiceTest** — 27 métodos / 30 execuções
 - Cobre: a parada do ponto de vista de cada perfil. O motorista só muda o status e só das paradas das próprias OS; o gerente mexe em qualquer campo; os transfers são trocados numa consulta só.
 - Requisitos: HU05, HU07, RF008, RF011.
-- Caminhos tristes: motorista mexendo em outro campo junto com o status (403), parada de outro motorista (404), transfer inexistente na lista, parada ou OS inexistentes.
+- Caminhos tristes: motorista mexendo em outro campo junto com o status (403), parada de outro motorista (404), transfer inexistente na lista, transfer de outra OS ou sem OS (400), motorista mudando parada de OS finalizada ou cancelada (400; o gerente ainda corrige), parada ou OS inexistentes, inclusive na listagem por OS.
 
 **ParadaOsServiceCrudTest** — 18 métodos / 24 execuções
 - Cobre: o restante do CRUD da parada: status padrão PENDENTE, PATCH campo a campo e a listagem geral para cada perfil.
@@ -204,10 +204,10 @@ Formato de cada entrada: **o que cobre**, **requisitos**, **caminhos tristes** e
 - Requisitos: HU01, RF001, RNF001.
 - Caminhos tristes: username inexistente, senha errada e usuário inativo, que dão **o mesmo** erro genérico para não revelar qual dos três falhou; bloqueio por excesso de tentativas (nem consulta o banco); senha atual errada; nova senha igual à atual; usuário removido.
 
-**LoginAttemptServiceTest** — 4 métodos / 8 execuções
-- Cobre: o contador de tentativas que barra força bruta, valendo para o par IP + usuário.
+**LoginAttemptServiceTest** — 7 métodos / 10 execuções
+- Cobre: o contador de tentativas que barra força bruta, em dois níveis: o par IP + usuário e, com um limite 10 vezes maior, o IP somando todas as contas.
 - Requisitos: HU01, RF001.
-- Caminhos tristes: bloqueio ao atingir o limite, sem bloquear o mesmo usuário em outro IP nem outro usuário no mesmo IP; reset depois de um login certo; username com outra caixa contando como o mesmo.
+- Caminhos tristes: bloqueio ao atingir o limite, sem bloquear o mesmo usuário em outro IP nem outro usuário no mesmo IP (enquanto o limite do IP não estoura); IP bloqueado depois de errar em muitas contas diferentes; reset da conta depois de um login certo, sem liberar o IP; tentativas sem username; username com outra caixa contando como o mesmo.
 
 **AcessoMotoristaTest** — 9 métodos / 10 execuções
 - Cobre: a regra da HU07 isolada. Quem não é motorista vê qualquer OS; o motorista só vê a OS do cadastro ligado ao usuário dele.
@@ -283,7 +283,7 @@ Cada classe `*ErrosWebTest` segue o mesmo roteiro para um recurso:
 5. **parâmetro ausente ou com tipo errado** → 400.
 
 **ContratoSucessoWebTest** — 1 método / 63 execuções
-- Cobre: o lado oposto dos `*ErrosWebTest`: cada um dos 63 endpoints, com entrada válida, responde com o status combinado (200 leitura e edição, 201 criação, 204 exclusão). Mudar um verbo ou um `@ResponseStatus` sem querer quebra o build.
+- Cobre: o lado oposto dos `*ErrosWebTest`: 63 dos 66 endpoints, com entrada válida, respondem com o status combinado (200 leitura e edição, 201 criação, 204 exclusão). Mudar um verbo ou um `@ResponseStatus` sem querer quebra o build. Ficam fora o login, o cadastro público e "minhas OS", cobertos em outras classes.
 - Requisitos: RF002 a RF005 e as rotas de transfers, OS, paradas, painel, auditoria, cotação e autenticação.
 
 **PassageiroErrosWebTest** — 13 métodos / 28 execuções
@@ -323,7 +323,7 @@ Cada classe `*ErrosWebTest` segue o mesmo roteiro para um recurso:
 - Requisitos: RF006, RF010, RF015.
 - Caminhos tristes: campos obrigatórios e tamanhos do transfer, enum inválido (lista os aceitos), JSON malformado, PATCH só com espaços, tipo errado na URL, moeda inválida, login sem campos e tamanho de página absurdo.
 
-**AutorizacaoWebTest** — 9 métodos / 43 execuções
+**AutorizacaoWebTest** — 11 métodos / 45 execuções
 - Cobre: a matriz de permissões rota a rota (o que cada perfil pode e não pode fazer), o login e o cadastro públicos, o CORS do front e os headers de segurança (`nosniff`, `X-Frame-Options: DENY`).
 - Requisitos: HU09, RF011, RNF002.
 - Caminhos tristes: sem token (401 no formato padrão), escrita na auditoria (405), preflight de origem desconhecida recusado e cada perfil numa rota proibida (403).
@@ -407,10 +407,10 @@ Cada classe `*ErrosWebTest` segue o mesmo roteiro para um recurso:
 - Requisitos: HU02, RNF007, RF015.
 - Caminhos tristes: mesmo CPF com outra pontuação (400), motorista lendo passageiro (403), excluir motorista em uso (409 pela FK), ordenar por campo inexistente (400), transfer apontando OS inexistente (404).
 
-**RelacionamentosIntegrationTest** — 26 métodos / 26 execuções
+**RelacionamentosIntegrationTest** — 27 métodos / 27 execuções
 - Cobre: transfer com passageiros (tabela de junção), transfer dentro de uma OS, a trilha de auditoria, o PDF real, o controle de versão e o painel.
 - Requisitos: HU04, HU06, HU08, HU10, HU11, RF007, RF009, RF013, RF014, RNF008.
-- Caminhos tristes: passageiro inexistente (404), mudar o dia de OS com transfer, transfer em OS de outro dia ou cancelada (400), atendente na auditoria (403), criação que falha sem deixar log, versão velha (409), atendente no painel sem ver o faturamento.
+- Caminhos tristes: passageiro inexistente (404), mudar o dia de OS com transfer, transfer em OS de outro dia ou cancelada (400), atendente na auditoria (403), criação que falha sem deixar log, versão velha (409), atendente no painel sem ver o faturamento, motorista buscando transfer ou passageiros de OS que não é dele (404).
 
 **VersaoCadastrosIntegrationTest** — 6 métodos / 6 execuções
 - Cobre: o controle de concorrência nos cadastros. A resposta traz a versão, e a edição com a versão certa passa e sobe a versão.

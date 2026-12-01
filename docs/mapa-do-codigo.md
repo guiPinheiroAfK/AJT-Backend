@@ -107,7 +107,7 @@ Todo recurso CRUD expõe o mesmo molde: `GET` listar (paginado), `GET /{id}`, `P
 | Service | Responsabilidade |
 |---|---|
 | `AuthService` | login (bloqueio, hash falso anti-timing, token) e troca de senha |
-| `LoginAttemptService` | contador de falhas por IP + username (cache Caffeine) |
+| `LoginAttemptService` | contador de falhas por IP + username e, com limite 10 vezes maior, só por IP (cache Caffeine) |
 | `UsuarioService` | CRUD de usuários, hash BCrypt, `trocarSenha`, travas de autoproteção |
 | `MotoristaService` / `VeiculoService` | CRUD com unicidade de CNH / placa |
 | `PassageiroService` | CRUD; lista os passageiros de um transfer |
@@ -115,7 +115,7 @@ Todo recurso CRUD expõe o mesmo molde: `GET` listar (paginado), `GET /{id}`, `P
 | `ValorTransferService` | decide o `valorBase` (informado, BRL ou convertido) e normaliza a moeda |
 | `CotacaoService` | consulta a cotação via Feign, com cache de 30 min |
 | `PontoColetaService` | CRUD de pontos de coleta de um transfer |
-| `OrdemServicoService` | CRUD de OS (motorista e veículo opcionais) + auditoria |
+| `OrdemServicoService` | CRUD de OS (motorista e veículo opcionais) + auditoria; cancelar a OS devolve os transfers não concluídos para `AGUARDANDO_OS` |
 | `ParadaOsService` | CRUD de paradas, vínculo N:N com transfers, restrição do perfil MOTORISTA |
 | `AuditoriaService` | grava e consulta a trilha de auditoria (status, valor e histórico por registro) |
 | `AcessoMotorista` | regra da HU07: o MOTORISTA só vê as OS do cadastro ligado ao usuário dele (ADR-0018) |
@@ -151,7 +151,7 @@ Um `JpaRepository` por entidade. Consultas por nome de método (`findByCnh`, `ex
 agregadas do painel (`contarPorStatusNaData`, `somarValorBaseNoPeriodo`). Transfers, OS, passageiros e
 motoristas estendem `JpaSpecificationExecutor` para os filtros; as peças ficam em `Especificacoes` (ADR-0017).
 
-### `dto/` — contratos da API (30 + `validacao/OnPatch`)
+### `dto/` — contratos da API (31 + `validacao/OnPatch`)
 
 - `XRequestDTO`: entrada, com Bean Validation e `@Schema(example)` para o Swagger; traz `versao` opcional (ADR-0016).
 - `XResponseDTO`: saída, com a `versao` atual. **A entidade JPA nunca é devolvida.**
@@ -160,14 +160,14 @@ motoristas estendem `JpaSpecificationExecutor` para os filtros; as peças ficam 
   `LoginRequestDTO`/`LoginResponseDTO`, `RegistroRequestDTO`, `TrocaSenhaRequestDTO`, `Cotacao*DTO`, `AuditoriaResponseDTO`,
   `PainelResumoDTO`, `OrdemServicoDoDiaDTO` (OS com as paradas, usado em `/minhas`).
 
-### `exception/` — erros (19)
+### `exception/` — erros (20)
 
 ```
 RecursoNaoEncontradoException (abstract)  →  404
    ├─ MotoristaNaoEncontrada, VeiculoNaoEncontrada, PassageiroNaoEncontrada, TransferNaoEncontrada,
    │  PontoColetaNaoEncontrada, OrdemServicoNaoEncontrada, ParadaOsNaoEncontrada, UsuarioNaoEncontrada
 RegistroDuplicadoException (abstract)     →  400
-   └─ CnhJaCadastrada, PlacaJaCadastrada, UsernameJaCadastrada
+   └─ CnhJaCadastrada, PlacaJaCadastrada, UsernameJaCadastrada, DocumentoJaCadastrado
 RegraNegocioException                     →  400   (regra violada: "não pode excluir a si mesmo")
 CredenciaisInvalidasException             →  401
 MuitasTentativasException                 →  429
@@ -198,14 +198,14 @@ Um handler cobre a classe-mãe: criar uma nova `XNaoEncontrada` **não** exige n
 **Regra de ouro:** migration já aplicada **nunca** é editada (quebra o checksum do Flyway); mudanças viram
 uma migration nova. O Hibernate roda em `ddl-auto: validate`: só confere, nunca altera o schema.
 
-## 5. Testes (660 métodos, 914 execuções, 100% de cobertura) e onde ficam
+## 5. Testes (700 métodos, 965 execuções, 100% de cobertura) e onde ficam
 
 | Nível | Pasta | Base | Execuções | Roda sem Docker |
 |---|---|---|---:|:---:|
-| Unitário | `config/`, `exception/` e a raiz; `service/` | nenhuma (Mockito) | 68 + 330 | sim |
+| Unitário | `config/`, `exception/` e a raiz; `service/` | nenhuma (Mockito) | 77 + 361 | sim |
 | Repositório (`@DataJpaTest`, PostgreSQL real) | `repository/` | `RepositorioTestBase` | 72 | não |
-| Camada web (`@WebMvcTest`) | `web/` | `WebTestBase`, `ErrosWebTestBase` | 368 | sim |
-| Integração (`@SpringBootTest`, PostgreSQL real) | `integracao/` | `IntegracaoTestBase` | 76 | não |
+| Camada web (`@WebMvcTest`) | `web/` | `WebTestBase`, `ErrosWebTestBase` | 377 | sim |
+| Integração (`@SpringBootTest`, PostgreSQL real) | `integracao/` | `IntegracaoTestBase` | 78 | não |
 
 O que cada classe cobre, ligado aos requisitos (HU, RF, RNF), com os caminhos tristes e o status
 HTTP de cada um: [catálogo de testes](catalogo-de-testes.md).
@@ -221,7 +221,7 @@ script por recurso, caminho feliz e triste, roda duas vezes seguidas sem sobrar 
 
 ### Adicionar um recurso novo (ex.: "Hotel")
 
-1. **Migration** `V12__Create_Hotel.sql` (a próxima livre): tabela com coluna `versao BIGINT NOT NULL DEFAULT 0`,
+1. **Migration** `V13__Create_Hotel.sql` (a próxima livre): tabela com coluna `versao BIGINT NOT NULL DEFAULT 0`,
    chaves estrangeiras, índices das colunas de filtro.
 2. **Entidade** em `model/` (`@Entity`, `@Table`, relacionamentos `LAZY`, `@Version` no campo `versao`); enum em
    `model/enums/` se tiver status.

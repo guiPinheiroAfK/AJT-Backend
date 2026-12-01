@@ -14,12 +14,12 @@ documentar acontece direto aqui. Periodicamente — hoje o combinado é sempre p
 do dia 20 de cada mês — o conteúdo acumulado aqui é mergeado na `main`, e a branch
 `documentacao` continua viva pra receber as próximas ADRs.
 
-**Situação em 2026-11-27:** as ADRs vão até a 0024. A 0023 registra o deploy da entrega final: a aplicação
+**Situação em 2026-12-01:** as ADRs vão até a 0024. A 0023 registra o deploy da entrega final: a aplicação
 inteira numa EC2, montada pelo `deploy/provisionar-ec2.sh` (back-end no systemd, Angular no nginx com fallback
 de rotas, Postgres só em localhost e segredos gerados na própria máquina), e o `IpDoCliente`, que lê o IP real
 atrás do nginx para o bloqueio de login. A 0024 registra o cadastro público ("Criar conta"): a conta nasce
 inativa e só entra depois que um admin libera. O banco está na migration V12, a suíte tem 965 execuções e o
-[mapa do código](mapa-do-codigo.md) e o [catálogo de testes](catalogo-de-testes.md) estão atualizados.
+[mapa do código](mapa-do-codigo.md) e o [catálogo de testes](catalogo-de-testes.md) foram conferidos contra o código.
 
 ## Como funciona (resumo — o processo completo está na [ADR-0000](adr/0000-processo-de-adr.md))
 
@@ -38,6 +38,8 @@ inativa e só entra depois que um admin libera. O banco está na migration V12, 
 
 - **[Mapa do código](mapa-do-codigo.md):** onde está cada coisa, o que faz cada classe e o checklist para
   adicionar recursos, campos e regras. É o guia para quem vai *trabalhar* no projeto.
+- **[Catálogo de testes](catalogo-de-testes.md):** o que cada classe de teste cobre, ligado aos requisitos e aos status HTTP.
+- **[Seed de demonstração](seed-demo.md):** como popular o sistema com dados de exemplo, local ou na EC2.
 - **ADRs (abaixo):** o *porquê* de cada decisão, com alternativas descartadas e onde o código está.
 
 ## Índice de decisões
